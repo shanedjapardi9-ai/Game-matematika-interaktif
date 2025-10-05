@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Matematika Interaktif</title>
+<style>
+  * { box-sizing: border-box; font-family: "Poppins", sans-serif; }
+  body {
+    margin: 0; padding: 0;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh; color: #fff;
+    background: linear-gradient(135deg, #6a11cb, #2575fc);
+    background-size: 200% 200%;
+    animation: gradientMove 8s ease infinite;
+  }
+  @keyframes gradientMove {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  .container {
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+    padding: 25px;
+    width: 90%; max-width: 420px;
+    text-align: center;
+    animation: fadeIn 1s ease;
+  }
+  @keyframes fadeIn { from{opacity:0; transform:scale(0.9);} to{opacity:1; transform:scale(1);} }
+  h1 { margin-bottom: 15px; font-size: 24px; }
+  button {
+    width: 100%;
+    background: linear-gradient(45deg,#00c6ff,#0072ff);
+    color: #fff; border: none;
+    padding: 10px; margin: 6px 0;
+    font-size: 16px; border-radius: 10px;
+    cursor: pointer; transition: all .3s;
+  }
+  button:hover { transform: scale(1.05); opacity: 0.9; }
+  input {
+    width: 90%; padding: 10px; font-size: 16px;
+    border-radius: 8px; border: none; text-align: center;
+    margin: 8px 0;
+  }
+  .hidden { display: none; }
+  #timerBar { height: 12px; border-radius: 10px; background: limegreen; margin: 10px 0; transition: width 1s linear; }
+  .correct { color: #00ff88; }
+  .wrong { color: #ff4444; }
+  .score { margin: 6px 0; }
+  #leaderboard p { margin: 4px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🎮 Game Matematika Interaktif 🎮</h1>
+
+  <!-- Profil -->
+  <div id="profile">
+    <p><b>Masukkan Nama & Kelas:</b></p>
+    <input type="text" id="playerName" placeholder="Nama">
+    <input type="text" id="playerClass" placeholder="Kelas">
+    <button onclick="saveProfile()">Simpan Profil</button>
+  </div>
+
+  <!-- Menu -->
+  <div id="menu" class="hidden">
+    <p><b>Level:</b></p>
+    <div id="levelButtons"></div>
+
+    <p><b>Pilih Operasi:</b></p>
+    <button onclick="setOperation('+')">➕ Tambah</button>
+    <button onclick="setOperation('-')">➖ Kurang</button>
+    <button onclick="setOperation('*')">✖️ Kali</button>
+    <button onclick="setOperation('/')">➗ Bagi</button>
+    <button onclick="setOperation('^')">⬆️ Pangkat</button>
+    <button onclick="setOperation('√')">✔️ Akar</button>
+    <button onclick="setOperation('frac')">🔢 Pecahan</button>
+    <button onclick="setOperation('mix')">🎲 Campuran</button>
+
+    <p><b>Mode Jawaban:</b></p>
+    <button onclick="setMode('text')">📝 Teks</button>
+    <button onclick="setMode('choice')">🔘 Pilihan Ganda</button>
+
+    <p><b>Timer:</b></p>
+    <button onclick="setTimer(10)">10 Detik</button>
+    <button onclick="setTimer(30)">30 Detik</button>
+    <button onclick="setTimer(60)">60 Detik</button>
+
+    <button id="playBtn" onclick="startGame()" style="display:none; margin-top:10px;">▶️ Mulai Main</button>
+    <button onclick="openSettings()">⚙️ Setting & Info</button>
+
+    <div id="leaderboard">
+      <h3>🏆 Leaderboard</h3>
+      <div id="leaderboardList"></div>
+    </div>
+  </div>
+
+  <!-- Game -->
+  <div id="game" class="hidden">
+    <div id="timerBar"></div>
+    <p id="question"></p>
+
+    <div id="textMode">
+      <input type="text" id="answer" placeholder="Jawaban...">
+      <button onclick="submitAnswer()">OK</button>
+    </div>
+
+    <div id="choiceMode" class="hidden"></div>
+    <p class="score">Skor: <span id="score">0</span></p>
+    <p id="feedback"></p>
+    <button onclick="endGame()">⏹️ Selesai</button>
+  </div>
+
+  <!-- End -->
+  <div id="end" class="hidden">
+    <h2>🎉 Selesai! 🎉</h2>
+    <p>Skor akhir: <span id="finalScore"></span></p>
+    <button onclick="backToMenu()">⬅️ Kembali ke Menu</button>
+  </div>
+
+  <!-- Settings -->
+  <div id="settings" class="hidden">
+    <h3>⚙️ Pengaturan</h3>
+    <p><label><input type="checkbox" id="soundToggle" checked> Suara Efek</label></p>
+    <button onclick="backToMenu()">⬅️ Kembali</button>
+  </div>
+</div>
+
+<script>
+let playerName="", playerClass="", level=null, operation=null, mode=null, timer=null;
+let score=0, correctAnswer, countdown, timeLeft;
+let highScores = JSON.parse(localStorage.getItem("mathLeaderboard")||"[]");
+
+function saveProfile(){
+  playerName=document.getElementById("playerName").value.trim();
+  playerClass=document.getElementById("playerClass").value.trim();
+  if(!playerName||!playerClass){ alert("Isi nama dan kelas dulu!"); return; }
+  localStorage.setItem("mathProfile", JSON.stringify({playerName,playerClass}));
+  document.getElementById("profile").classList.add("hidden");
+  document.getElementById("menu").classList.remove("hidden");
+  generateLevelButtons();
+  updateLeaderboard();
+}
+
+function generateLevelButtons(){
+  let div=document.getElementById("levelButtons");
+  div.innerHTML="";
+  for(let i=1;i<=6;i++){
+    let btn=document.createElement("button");
+    btn.textContent="Level "+i;
+    btn.onclick=()=>setLevel(i);
+    div.appendChild(btn);
+  }
+}
+
+function setLevel(l){ level=l; checkReady(); }
+function setOperation(o){ operation=o; checkReady(); }
+function setMode(m){ mode=m; checkReady(); }
+function setTimer(t){ timer=t; checkReady(); }
+
+function checkReady(){
+  if(level && operation && mode && timer)
+    document.getElementById("playBtn").style.display="inline-block";
+}
+
+function startGame(){
+  score=0;
+  document.getElementById("menu").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  nextQuestion();
+}
+
+function nextQuestion(){
+  let a=rand(1,20), b=rand(1,20);
+  let op=(operation==="mix")? ['+','-','*','/','^','√','frac'][rand(0,6)] : operation;
+  if(op==='+'){ correctAnswer=a+b; showQ(`${a}+${b}`); }
+  if(op==='-'){ correctAnswer=a-b; showQ(`${a}-${b}`); }
+  if(op==='*'){ correctAnswer=a*b; showQ(`${a}×${b}`); }
+  if(op==='/'){ b=rand(1,10); a=a*b; correctAnswer=a/b; showQ(`${a}÷${b}`); }
+  if(op==='^'){ b=rand(2,3); correctAnswer=Math.pow(a,b); showQ(`${a}^${b}`); }
+  if(op==='√'){ correctAnswer=a; showQ(`√${a*a}`); }
+  if(op==='frac'){ let c=rand(1,9),d=rand(1,9); correctAnswer=Math.round(((a/b)+(c/d))*100)/100; showQ(`(${a}/${b})+(${c}/${d})`); }
+
+  document.getElementById("answer").value="";
+  if(mode==="text"){ document.getElementById("textMode").classList.remove("hidden"); document.getElementById("choiceMode").classList.add("hidden"); }
+  else { document.getElementById("textMode").classList.add("hidden"); document.getElementById("choiceMode").classList.remove("hidden"); generateChoices(correctAnswer); }
+  startTimer();
+}
+
+function showQ(t){ document.getElementById("question").innerText=t+" = ?"; }
+function startTimer(){
+  clearInterval(countdown);
+  const bar=document.getElementById("timerBar");
+  timeLeft=timer;
+  bar.style.width="100%";
+  countdown=setInterval(()=>{
+    timeLeft--; bar.style.width=(timeLeft/timer*100)+"%";
+    if(timeLeft<=0){ clearInterval(countdown); wrongAnswer(); }
+  },1000);
+}
+function submitAnswer(ans=null){
+  clearInterval(countdown);
+  let val=ans!==null? ans : parseFloat(document.getElementById("answer").value);
+  if(isNaN(val)){ wrongAnswer(); return; }
+  if(Math.abs(val-correctAnswer)<0.01) correctAnswerFlow();
+  else wrongAnswer();
+}
+function generateChoices(correct){
+  const div=document.getElementById("choiceMode");
+  div.innerHTML="";
+  let answers=[correct];
+  while(answers.length<4){
+    let wrong=correct+rand(-5,5);
+    wrong=Math.round(wrong*100)/100;
+    if(!answers.includes(wrong)) answers.push(wrong);
+  }
+  answers.sort(()=>Math.random()-0.5);
+  answers.forEach(v=>{
+    let b=document.createElement("button");
+    b.textContent=v;
+    b.onclick=()=>submitAnswer(v);
+    div.appendChild(b);
+  });
+}
+function correctAnswerFlow(){
+  score++; playSound(true);
+  document.getElementById("score").innerText=score;
+  feedback("✅ Benar!",true);
+  setTimeout(nextQuestion,800);
+}
+function wrongAnswer(){
+  playSound(false);
+  feedback("❌ Salah!",false);
+  setTimeout(nextQuestion,1000);
+}
+function feedback(msg,ok){
+  let fb=document.getElementById("feedback");
+  fb.className=ok?"correct":"wrong";
+  fb.innerText=msg;
+}
+function playSound(ok){
+  if(!document.getElementById("soundToggle").checked) return;
+  let audio=new Audio(ok?"https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg":"https://actions.google.com/sounds/v1/cartoon/boing.ogg");
+  audio.play();
+}
+function endGame(){
+  clearInterval(countdown);
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("end").classList.remove("hidden");
+  document.getElementById("finalScore").innerText=score;
+  highScores.push({name:playerName,class:playerClass,score,level});
+  highScores.sort((a,b)=>b.score-a.score);
+  localStorage.setItem("mathLeaderboard",JSON.stringify(highScores.slice(0,10)));
+}
+function backToMenu(){
+  document.getElementById("end").classList.add("hidden");
+  document.getElementById("settings").classList.add("hidden");
+  document.getElementById("menu").classList.remove("hidden");
+  updateLeaderboard();
+}
+function openSettings(){
+  document.getElementById("menu").classList.add("hidden");
+  document.getElementById("settings").classList.remove("hidden");
+}
+function updateLeaderboard(){
+  const list=document.getElementById("leaderboardList");
+  list.innerHTML="";
+  highScores.forEach((p,i)=>{
+    const item=document.createElement("p");
+    item.textContent=`${i+1}. ${p.name} (${p.class}) - Lvl ${p.level} - Skor ${p.score}`;
+    list.appendChild(item);
+  });
+}
+function rand(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+window.onload=()=>{
+  let prof=JSON.parse(localStorage.getItem("mathProfile")||"null");
+  if(prof){ playerName=prof.playerName; playerClass=prof.playerClass;
+    document.getElementById("profile").classList.add("hidden");
+    document.getElementById("menu").classList.remove("hidden");
+    generateLevelButtons();
+    updateLeaderboard();
+  }
+}
+</script>
+</body>
+</html>
